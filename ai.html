@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 人物場景替換與背景修改工作室</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#0d0f13',
+                            panel: '#161920',
+                            card: '#1e222b',
+                            border: '#2c323f',
+                            accent: '#6366f1',
+                            accentHover: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d0f13;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2c323f;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+
+        /* 滑桿自訂樣式 */
+        input[type="range"].studio-slider {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"].studio-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].studio-slider::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #2c323f;
+            border-radius: 9999px;
+        }
+
+        /* 棋盤格透明背景 */
+        .checkerboard {
+            background-color: #12151b;
+            background-image: linear-gradient(45deg, #191d26 25%, transparent 25%),
+                              linear-gradient(-45deg, #191d26 25%, transparent 25%),
+                              linear-gradient(45deg, transparent 75%, #191d26 75%),
+                              linear-gradient(-45deg, transparent 75%, #191d26 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.02); }
+        }
+        .animate-pulse-glow {
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-studio-bg text-gray-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-studio-panel/90 backdrop-blur-md border-b border-studio-border sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        AI 人物場景替換與背景修改工作室
+                        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                            Gemini Vision Engine
+                        </span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-gray-400 hidden sm:block">場景結構鎖定・真實年齡身高比例校準・白板無痕修補</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <button id="headerApiKeyBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-all active:scale-95">
+                    <i data-lucide="key-round" class="w-4 h-4 text-amber-400"></i>
+                    <span id="headerApiKeyBtnText">API 金鑰</span>
+                </button>
+                <button id="loadSampleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition-all active:scale-95">
+                    <i data-lucide="wand-2" class="w-4 h-4 text-indigo-400"></i>
+                    <span>一鍵載入範例測試圖</span>
+                </button>
+                <button id="resetAllBtn" type="button" title="重置所有設定與圖片" class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-studio-card border border-transparent hover:border-studio-border transition-all">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 訊息提示框容器 (Toast Notification) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- 主工作區：響應式雙欄佈局 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- 左側：雙圖上傳與參數設定區 (6 欄) -->
+            <div class="lg:col-span-6 space-y-5">
+
+                <!-- 0. 功能模式切換分頁 -->
+                <div class="bg-studio-panel rounded-2xl border border-studio-border p-1.5 shadow-xl grid grid-cols-2 gap-1.5">
+                    <button type="button" id="modeReplaceBtn" data-mode="replace" class="mode-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-600/20 transition-all">
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                        <span>人物替換模式</span>
+                    </button>
+                    <button type="button" id="modeInsertBtn" data-mode="insert" class="mode-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-studio-card transition-all">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>無人物場景新增人物</span>
+                    </button>
+                </div>
+
+                <!-- 1. 雙圖上傳區 -->
+                <section class="bg-studio-panel rounded-2xl border border-studio-border p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs font-bold">1</span>
+                            雙圖來源上傳（四管道穩定載入）
+                        </h2>
+                        <span class="text-[11px] text-gray-400 flex items-center gap-1">
+                            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            支援選檔、拖放、Ctrl+V 或網址
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- 第 1 張：原始場景圖 / 無人物空景圖 -->
+                        <div class="flex flex-col space-y-2">
+                            <label class="text-xs font-medium text-gray-300 flex items-center justify-between gap-1">
+                                <span id="sceneSlotTitle" class="truncate">第 1 張：原始場景圖</span>
+                                <span id="sceneSlotBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-studio-card text-gray-400 border border-studio-border shrink-0">自動偵測橫/直式</span>
+                            </label>
+                            <div id="sceneDropzone" tabindex="0" class="relative group aspect-[4/3] rounded-xl border-2 border-dashed border-studio-border hover:border-indigo-500/70 focus:border-indigo-500 focus:outline-none bg-studio-card/60 transition-all overflow-hidden flex flex-col items-center justify-center cursor-pointer">
+                                <!-- 原生透明全覆蓋檔案輸入框：100% 由瀏覽器原生觸發檔案揀選視窗 -->
+                                <input type="file" id="sceneInput" accept="image/*" aria-label="選擇第 1 張場景圖片" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20">
+                                
+                                <!-- 未上傳狀態 -->
+                                <div id="scenePlaceholder" class="p-3 text-center flex flex-col items-center pointer-events-none z-10">
+                                    <div class="w-10 h-10 rounded-full bg-studio-panel border border-studio-border flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                                        <i data-lucide="image-plus" class="w-5 h-5 text-indigo-400"></i>
+                                    </div>
+                                    <p id="sceneUploadMainText" class="text-xs font-medium text-gray-200">點擊選檔或拖曳圖片至此</p>
+                                    <p id="sceneUploadSubText" class="text-[11px] text-gray-500 mt-1">支援橫式與垂直 9:16 / 3:4 照片</p>
+                                </div>
+
+                                <!-- 已上傳預覽狀態（使用 object-contain 完整顯示直式與橫式全身照不裁切） -->
+                                <img id="scenePreview" src="" alt="原始場景預覽" class="hidden w-full h-full object-contain bg-black/40 z-10 pointer-events-none">
+                                <span id="sceneOrientationTag" class="hidden absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-medium text-indigo-300 border border-white/15 z-10 pointer-events-none"></span>
+                                <div id="sceneOverlay" class="hidden absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 z-10 pointer-events-none">
+                                    <span class="px-3 py-1.5 rounded-lg bg-white/15 backdrop-blur-sm text-xs text-white font-medium border border-white/20">點擊更換圖片</span>
+                                </div>
+                                <button type="button" id="clearSceneBtn" onclick="clearImage('scene', event)" class="hidden absolute top-2 right-2 p-1.5 rounded-lg bg-red-600/90 hover:bg-red-500 text-white shadow-lg z-30 transition-transform active:scale-95" title="移除圖片">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+
+                            <!-- 備援載入工具列：讀取剪貼簿 + 圖片網址載入 -->
+                            <div class="space-y-1.5">
+                                <button type="button" onclick="readClipboardForSlot('scene')" class="w-full py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-gray-800 border border-studio-border text-[11px] text-gray-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                                    <i data-lucide="clipboard-check" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                    <span>貼上剪貼簿圖片 (或點圖框按 Ctrl+V)</span>
+                                </button>
+                                <div class="flex items-center gap-1">
+                                    <input type="url" id="sceneUrlInput" placeholder="貼上圖片網址 https://..." class="flex-1 min-w-0 bg-studio-card border border-studio-border rounded-lg px-2.5 py-1 text-[11px] text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+                                    <button type="button" onclick="loadImageFromUrl('scene')" class="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 text-[11px] font-medium shrink-0 transition-colors">載入</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 第 2 張：目標替換人物圖 / 要加入的人物圖 -->
+                        <div class="flex flex-col space-y-2">
+                            <label class="text-xs font-medium text-gray-300 flex items-center justify-between gap-1">
+                                <span id="personSlotTitle" class="truncate">第 2 張：目標替換人物圖</span>
+                                <span id="personSlotBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-studio-card text-gray-400 border border-studio-border shrink-0">支援全身/半身直照</span>
+                            </label>
+                            <div id="personDropzone" tabindex="0" class="relative group aspect-[4/3] rounded-xl border-2 border-dashed border-studio-border hover:border-purple-500/70 focus:border-purple-500 focus:outline-none bg-studio-card/60 transition-all overflow-hidden flex flex-col items-center justify-center cursor-pointer">
+                                <!-- 原生透明全覆蓋檔案輸入框：100% 由瀏覽器原生觸發檔案揀選視窗 -->
+                                <input type="file" id="personInput" accept="image/*" aria-label="選擇第 2 張人物圖片" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20">
+                                
+                                <!-- 未上傳狀態 -->
+                                <div id="personPlaceholder" class="p-3 text-center flex flex-col items-center pointer-events-none z-10">
+                                    <div class="w-10 h-10 rounded-full bg-studio-panel border border-studio-border flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                                        <i data-lucide="user-plus" class="w-5 h-5 text-purple-400"></i>
+                                    </div>
+                                    <p id="personUploadMainText" class="text-xs font-medium text-gray-200">點擊選檔或拖曳圖片至此</p>
+                                    <p id="personUploadSubText" class="text-[11px] text-gray-500 mt-1">支援垂直全身照或半身人像</p>
+                                </div>
+
+                                <!-- 已上傳預覽狀態（使用 object-contain 完整顯示直式與橫式照片不裁切） -->
+                                <img id="personPreview" src="" alt="目標人物預覽" class="hidden w-full h-full object-contain bg-black/40 z-10 pointer-events-none">
+                                <span id="personOrientationTag" class="hidden absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-medium text-purple-300 border border-white/15 z-10 pointer-events-none"></span>
+                                <div id="personOverlay" class="hidden absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 z-10 pointer-events-none">
+                                    <span class="px-3 py-1.5 rounded-lg bg-white/15 backdrop-blur-sm text-xs text-white font-medium border border-white/20">點擊更換圖片</span>
+                                </div>
+                                <button type="button" id="clearPersonBtn" onclick="clearImage('person', event)" class="hidden absolute top-2 right-2 p-1.5 rounded-lg bg-red-600/90 hover:bg-red-500 text-white shadow-lg z-30 transition-transform active:scale-95" title="移除圖片">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+
+                            <!-- 備援載入工具列：讀取剪貼簿 + 圖片網址載入 -->
+                            <div class="space-y-1.5">
+                                <button type="button" onclick="readClipboardForSlot('person')" class="w-full py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-gray-800 border border-studio-border text-[11px] text-gray-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors">
+                                    <i data-lucide="clipboard-check" class="w-3.5 h-3.5 text-purple-400"></i>
+                                    <span>貼上剪貼簿圖片 (或點圖框按 Ctrl+V)</span>
+                                </button>
+                                <div class="flex items-center gap-1">
+                                    <input type="url" id="personUrlInput" placeholder="貼上圖片網址 https://..." class="flex-1 min-w-0 bg-studio-card border border-studio-border rounded-lg px-2.5 py-1 text-[11px] text-gray-200 placeholder-gray-500 focus:outline-none focus:border-purple-500">
+                                    <button type="button" onclick="loadImageFromUrl('person')" class="px-2.5 py-1 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 text-purple-300 border border-purple-500/30 text-[11px] font-medium shrink-0 transition-colors">載入</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. 人物與場景鎖定參數面板 -->
+                <section class="bg-studio-panel rounded-2xl border border-studio-border p-5 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs font-bold">2</span>
+                            人物特徵與場景鎖定參數
+                        </h2>
+                        <span class="text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">場景鎖定模式</span>
+                    </div>
+
+                    <!-- 場景鎖定與白板移除開關組 -->
+                    <div class="bg-studio-card rounded-xl p-3.5 border border-studio-border space-y-3">
+                        <!-- 嚴格保持原場景不變 -->
+                        <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox" id="lockSceneCheck" checked class="mt-0.5 w-4 h-4 rounded text-indigo-600 bg-studio-panel border-studio-border focus:ring-indigo-500 focus:ring-offset-studio-card cursor-pointer">
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs sm:text-sm font-medium text-white">嚴格保持原場景不變（最高優先級）</span>
+                                    <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shrink-0">核心約束</span>
+                                </div>
+                                <p id="lockSceneDesc" class="text-[11px] text-gray-400 mt-0.5">鎖定第 1 張圖的空間結構、鏡頭視角、光影、家具與周圍其他人物。</p>
+                            </div>
+                        </label>
+
+                        <div class="border-t border-studio-border/80 pt-2.5">
+                            <!-- 移除白板並修補原處牆面 -->
+                            <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                                <input type="checkbox" id="removeWhiteboardCheck" checked class="mt-0.5 w-4 h-4 rounded text-emerald-600 bg-studio-panel border-studio-border focus:ring-emerald-500 focus:ring-offset-studio-card cursor-pointer">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs sm:text-sm font-medium text-white">移除白板並修補原處牆面</span>
+                                        <span id="wbStatusTag" class="text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">已啟用無痕移除</span>
+                                    </div>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">無痕移除背景白板並延伸原牆面材質與自然光影，不更動其他陳設。</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Mode 2 專屬：空景站位、姿態與光影接觸陰影控制面板 -->
+                    <div id="insertModeControls" class="hidden bg-indigo-950/25 rounded-xl p-3.5 border border-indigo-500/30 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                                <i data-lucide="compass" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                空景融入站位與互動設定
+                            </span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">無人物空景專屬</span>
+                        </div>
+
+                        <div>
+                            <label for="placementSelect" class="block text-xs font-medium text-gray-300 mb-1.5">站位與構圖位置</label>
+                            <div class="relative">
+                                <select id="placementSelect" class="w-full appearance-none bg-studio-card border border-studio-border rounded-xl px-3 py-2 pr-8 text-xs text-gray-100 focus:outline-none focus:border-indigo-500 transition-colors">
+                                    <option value="畫面正中央自然站立，融入空間視覺焦點" selected>畫面正中央</option>
+                                    <option value="畫面中央偏左自然站立，保留右側空間景深">畫面中央偏左</option>
+                                    <option value="畫面中央偏右自然站立，保留左側空間景深">畫面中央偏右</option>
+                                    <option value="前景中景位置自然站立，與背景維持自然景深層次">前景自然站立</option>
+                                    <option value="桌旁或椅旁自然互動站立，與室內家具空間高度協調">桌旁/椅旁自然互動</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </div>
+
+                        <div class="pt-1 border-t border-indigo-500/20">
+                            <label class="flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" id="contactShadowCheck" checked class="w-4 h-4 rounded text-indigo-600 bg-studio-panel border-studio-border focus:ring-indigo-500 focus:ring-offset-studio-card cursor-pointer">
+                                <span class="text-xs text-gray-200">自動匹配環境光方向與色溫，並在地面/桌面生成真實接觸陰影 (Contact Shadow)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 人物姿態與視線方向設定（通用於人物替換與無人物新增人物，絕不直視鏡頭） -->
+                    <div class="bg-studio-card rounded-xl p-3.5 border border-studio-border space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="poseSelect" class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                                <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-400"></i>
+                                人物姿態與視線方向（不看鏡頭）
+                            </label>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">視線避開鏡頭</span>
+                        </div>
+                        <div class="relative">
+                            <select id="poseSelect" class="w-full appearance-none bg-studio-panel border border-studio-border rounded-xl px-3 py-2.5 pr-8 text-xs text-gray-100 focus:outline-none focus:border-indigo-500 transition-colors">
+                                <option value="手指著目標物，視線專注看向所指的目標物（絕不看鏡頭）" selected>手指著目標物（視線看向目標物，不看鏡頭）</option>
+                                <option value="微側身看向前方環境與目標物，視線自然避開鏡頭">微側身看向前方環境（不看鏡頭）</option>
+                                <option value="自然站立微笑並看向側前方空間，眼神不直視鏡頭">自然站立微笑（看向側前方，不看鏡頭）</option>
+                                <option value="自然雙手交疊於身前，視線柔和望向一側（不看鏡頭）">自然雙手交疊（視線望向一側，不看鏡頭）</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <!-- 目標人物性別設定（女性 / 男性 / 依第 2 張參考圖自動判斷） -->
+                    <div class="bg-studio-card rounded-xl p-3.5 border border-studio-border space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                                <i data-lucide="users" class="w-3.5 h-3.5 text-pink-400"></i>
+                                目標人物性別設定
+                            </label>
+                            <span id="genderSummaryBadge" class="text-[10px] px-2 py-0.5 rounded bg-pink-500/15 text-pink-300 border border-pink-500/30">女性特徵模式</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5" id="genderSelectorGroup">
+                            <button type="button" data-gender="female" class="gender-btn py-2 px-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white border border-indigo-500 shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                <span>女性</span>
+                            </button>
+                            <button type="button" data-gender="male" class="gender-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all flex items-center justify-center gap-1.5">
+                                <span>男性</span>
+                            </button>
+                            <button type="button" data-gender="auto" class="gender-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all flex items-center justify-center gap-1.5">
+                                <span>依第 2 張自動判斷</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 輸出畫面方向與長寬比例設定（支援垂直照片 9:16 / 3:4） -->
+                    <div class="bg-studio-card rounded-xl p-3.5 border border-studio-border space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                                <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                輸出畫面方向與比例（支援垂直照片）
+                            </label>
+                            <span id="aspectBadge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">自動符合第 1 張原圖</span>
+                        </div>
+                        <div class="grid grid-cols-5 gap-1.5" id="aspectSelectorGroup">
+                            <button type="button" data-aspect="auto" class="aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white border border-indigo-500 shadow-sm transition-all">
+                                自動原比例
+                            </button>
+                            <button type="button" data-aspect="3:4" class="aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all">
+                                垂直 3:4
+                            </button>
+                            <button type="button" data-aspect="9:16" class="aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all">
+                                垂直 9:16
+                            </button>
+                            <button type="button" data-aspect="4:3" class="aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all">
+                                橫式 4:3
+                            </button>
+                            <button type="button" data-aspect="16:9" class="aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all">
+                                橫式 16:9
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 目標人物年齡與身高滑桿 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- 年齡設定 -->
+                        <div class="bg-studio-card rounded-xl p-3.5 border border-studio-border">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="ageSlider" class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                    目標人物年齡
+                                </label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="ageInput" value="46" min="18" max="85" class="w-12 bg-studio-panel border border-studio-border rounded-lg px-1.5 py-0.5 text-right text-xs font-bold text-indigo-400 focus:outline-none focus:border-indigo-500">
+                                    <span class="text-xs text-gray-400">歲</span>
+                                </div>
+                            </div>
+                            <input type="range" id="ageSlider" min="18" max="85" value="46" class="studio-slider w-full">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                <span>18歲</span>
+                                <span>46歲 (預設)</span>
+                                <span>85歲</span>
+                            </div>
+                        </div>
+
+                        <!-- 身高設定 -->
+                        <div class="bg-studio-card rounded-xl p-3.5 border border-studio-border">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="heightSlider" class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                                    <i data-lucide="ruler" class="w-3.5 h-3.5 text-purple-400"></i>
+                                    目標人物身高
+                                </label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="heightInput" value="165" min="140" max="200" class="w-14 bg-studio-panel border border-studio-border rounded-lg px-1.5 py-0.5 text-right text-xs font-bold text-purple-400 focus:outline-none focus:border-purple-500">
+                                    <span class="text-xs text-gray-400">cm</span>
+                                </div>
+                            </div>
+                            <input type="range" id="heightSlider" min="140" max="200" value="165" class="studio-slider w-full">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                <span>140cm</span>
+                                <span>165cm (預設)</span>
+                                <span>200cm</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 皮膚狀態與身材比例 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label for="skinSelect" class="block text-xs font-medium text-gray-300 mb-1.5">皮膚狀態設定</label>
+                            <div class="relative">
+                                <select id="skinSelect" class="w-full appearance-none bg-studio-card border border-studio-border rounded-xl px-3 py-2.5 pr-8 text-xs text-gray-100 focus:outline-none focus:border-indigo-500 transition-colors">
+                                    <option value="自然熟齡膚質，保留真實細節不過度磨皮" selected>自然熟齡膚質，保留真實細節不過度磨皮</option>
+                                    <option value="溫潤健康膚質，自然氣色與真實紋理">溫潤健康膚質，自然氣色與真實紋理</option>
+                                    <option value="寫實日常光澤肌，保留自然毛孔與眼周細紋">寫實日常光澤肌，保留自然毛孔與眼周細紋</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="bodySelect" class="block text-xs font-medium text-gray-300 mb-1.5">身材比例設定</label>
+                            <div class="relative">
+                                <select id="bodySelect" class="w-full appearance-none bg-studio-card border border-studio-border rounded-xl px-3 py-2.5 pr-8 text-xs text-gray-100 focus:outline-none focus:border-indigo-500 transition-colors">
+                                    <option value="符合 165cm 女性自然勻稱比例，肩寬柔和且與周圍人物高度透視協調" selected>符合 165cm 女性自然勻稱比例，與周圍人物高度透視協調</option>
+                                    <option value="符合 165cm 女性端莊俐落體態，肩線自然且與環境比例精準">符合 165cm 女性端莊俐落體態，肩線自然且與環境比例精準</option>
+                                    <option value="符合 165cm 女性溫婉標準身形，頭身比與坐姿/站姿透視完全一致">符合 165cm 女性溫婉標準身形，頭身比與坐姿/站姿透視完全一致</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 額外補充指令與 API Key 面板 -->
+                    <div class="space-y-3">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="customPrompt" class="text-xs font-medium text-gray-300 flex items-center gap-1.5">
+                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                    合成補充指令（自動同步上方參數）
+                                </label>
+                                <button type="button" id="syncPromptBtn" class="text-[11px] text-indigo-400 hover:text-indigo-300 underline">
+                                    重新同步指令
+                                </button>
+                            </div>
+                            <textarea id="customPrompt" rows="2" class="w-full bg-studio-card border border-studio-border rounded-xl p-2.5 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-colors leading-relaxed">嚴格保持第1張圖原始場景與其他人物不變，移除白板並修補原處牆面；將第2張女性人物（46歲、身高165cm、自然熟齡膚質、自然勻稱比例）無痕替換至原人物位置，姿態為「手指著目標物，視線專注看向所指的目標物（絕不看鏡頭）」。</textarea>
+                        </div>
+
+                        <!-- API Key 設定卡片（預設展開並支援瀏覽器自動儲存） -->
+                        <div id="apiKeyPanel" class="bg-studio-card/90 rounded-xl border border-amber-500/35 p-3.5 text-xs space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-gray-200 font-semibold flex items-center gap-1.5">
+                                    <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-400"></i>
+                                    Gemini API 金鑰設定（避免 HTTP 401 錯誤）
+                                </span>
+                                <span id="apiKeyStatusBadge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">環境自動注入就緒</span>
+                            </div>
+                            <p class="text-[11px] text-gray-400 leading-relaxed">
+                                系統會優先讀取執行環境自動注入的金鑰；若預覽環境出現 <code class="text-amber-300">HTTP 401</code>，請在此輸入並儲存您的 Gemini API Key（將自動儲存於本機瀏覽器）：
+                            </p>
+                            <div class="flex items-center gap-1.5">
+                                <input type="password" id="manualApiKeyInput" placeholder="輸入 AIzaSy... 格式的 Gemini API Key" class="flex-1 min-w-0 bg-studio-panel border border-studio-border rounded-lg px-3 py-1.5 text-xs text-gray-100 placeholder-gray-500 focus:outline-none focus:border-amber-500">
+                                <button type="button" id="toggleKeyVisibilityBtn" title="顯示或隱藏金鑰" class="px-2.5 py-1.5 rounded-lg bg-studio-panel hover:bg-gray-800 border border-studio-border text-gray-300">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" id="saveApiKeyBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium shrink-0 transition-colors">
+                                    儲存金鑰
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 開始替換合成按鈕 -->
+                    <button id="generateBtn" type="button" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        <span id="generateBtnText">開始替換合成</span>
+                    </button>
+                </section>
+            </div>
+
+            <!-- 右側：大型合成結果畫布與前後對比區 (6 欄) -->
+            <div class="lg:col-span-6 lg:sticky lg:top-22 space-y-4">
+                <section class="bg-studio-panel rounded-2xl border border-studio-border p-5 shadow-xl flex flex-col">
+                    
+                    <!-- 畫布頂部標題與檢視模式切換 -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">3</span>
+                            合成結果預覽與對比區
+                        </h2>
+
+                        <!-- 檢視模式切換按鈕（僅在有結果時啟用） -->
+                        <div id="viewModeTabs" class="hidden inline-flex rounded-xl bg-studio-card p-1 border border-studio-border">
+                            <button type="button" data-view="single" class="view-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all">
+                                合成結果
+                            </button>
+                            <button type="button" data-view="side-by-side" class="view-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition-all">
+                                並排對比
+                            </button>
+                            <button type="button" data-view="slider" class="view-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition-all">
+                                滑桿對比
+                            </button>
+                        </div>
+                        <span id="renderStatusBadge" class="text-xs text-gray-400">等待合成</span>
+                    </div>
+
+                    <!-- 即時四階段狀態進度條（執行時顯示） -->
+                    <div id="progressBarWrapper" class="hidden mb-4 bg-studio-card rounded-xl p-3.5 border border-indigo-500/30 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span id="progressStepText" class="font-medium text-indigo-300 flex items-center gap-1.5">
+                                <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+                                <span>階段 1/4：正在準備與壓縮上傳圖片...</span>
+                            </span>
+                            <span id="progressPercentText" class="font-bold text-indigo-400">25%</span>
+                        </div>
+                        <div class="w-full h-2 bg-studio-panel rounded-full overflow-hidden">
+                            <div id="progressFill" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500" style="width: 25%"></div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 text-[10px] text-gray-500 pt-0.5">
+                            <div id="stepIndicator1" class="text-indigo-400 font-medium">1. 壓縮影像</div>
+                            <div id="stepIndicator2" class="text-center">2. 傳送視覺模型</div>
+                            <div id="stepIndicator3" class="text-center">3. 渲染合成影像</div>
+                            <div id="stepIndicator4" class="text-right">4. 完成輸出</div>
+                        </div>
+                    </div>
+
+                    <!-- 明確錯誤訊息提示框（API 失敗或拒絕時顯示） -->
+                    <div id="errorAlertBox" class="hidden mb-4 bg-red-950/60 border border-red-500/50 rounded-xl p-4 space-y-2.5">
+                        <div class="flex items-start gap-2.5">
+                            <i data-lucide="alert-octagon" class="w-5 h-5 text-red-400 shrink-0 mt-0.5"></i>
+                            <div class="flex-1 min-w-0">
+                                <h3 class="text-xs sm:text-sm font-semibold text-red-200">影像合成未能完成</h3>
+                                <p id="errorDetailText" class="text-xs text-red-300/90 mt-1 leading-relaxed break-words"></p>
+                            </div>
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" id="focusApiKeyBtn" class="hidden px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium flex items-center gap-1.5 transition-all">
+                                <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                                <span>前往輸入 API Key</span>
+                            </button>
+                            <button type="button" id="retryBtn" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium flex items-center gap-1.5 transition-all">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>立即重試合成</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 主畫布容器（動態支援橫式與垂直比例預覽） -->
+                    <div id="canvasViewport" class="relative w-full aspect-[4/3] max-h-[68vh] mx-auto rounded-xl border border-studio-border checkerboard overflow-hidden flex items-center justify-center group transition-all duration-300">
+                        
+                        <!-- 1. 初始空狀態 -->
+                        <div id="resultEmptyState" class="p-6 text-center max-w-sm">
+                            <div class="w-14 h-14 rounded-2xl bg-studio-card border border-studio-border flex items-center justify-center mx-auto mb-3 text-gray-500">
+                                <i data-lucide="image" class="w-7 h-7"></i>
+                            </div>
+                            <h3 class="text-sm font-medium text-gray-200">合成結果將顯示於此畫布中央</h3>
+                            <p id="emptyStateHintText" class="text-xs text-gray-400 mt-1.5 leading-relaxed">
+                                請上傳「第 1 張原始場景圖」與「第 2 張目標人物圖」，或點擊右上角「一鍵載入範例測試圖」後按下「開始替換合成」。
+                            </p>
+                        </div>
+
+                        <!-- 2. 載入中遮罩動畫 -->
+                        <div id="resultLoadingOverlay" class="hidden absolute inset-0 bg-studio-bg/85 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-6 text-center">
+                            <div class="relative w-16 h-16 mb-3">
+                                <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20"></div>
+                                <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <i data-lucide="sparkles" class="w-6 h-6 text-indigo-400 animate-pulse"></i>
+                                </div>
+                            </div>
+                            <p class="text-sm font-semibold text-white animate-pulse-glow">Gemini 視覺引擎正在重繪融合...</p>
+                            <p id="loadingModelTag" class="text-[11px] text-indigo-300 mt-1">正在呼叫 gemini-3.1-flash-image</p>
+                        </div>
+
+                        <!-- 3A. 單圖結果檢視模式 -->
+                        <div id="singleViewContainer" class="hidden w-full h-full relative flex items-center justify-center bg-black/40">
+                            <img id="resultImage" src="" alt="AI 合成結果" class="w-full h-full object-contain">
+                            <button type="button" id="openLightboxBtn" title="放大全螢幕檢視" class="absolute top-3 right-3 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white border border-white/15 backdrop-blur-md opacity-90 hover:opacity-100 transition-all">
+                                <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- 3B. 並排對比檢視模式 -->
+                        <div id="sideBySideViewContainer" class="hidden w-full h-full grid grid-cols-2 gap-1.5 p-2 bg-black/50">
+                            <div class="relative w-full h-full rounded-lg overflow-hidden border border-studio-border bg-studio-bg flex items-center justify-center">
+                                <img id="compareOriginalImg" src="" alt="原始場景圖" class="w-full h-full object-contain">
+                                <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-medium text-gray-200 border border-white/10">原始場景 (第1張)</span>
+                            </div>
+                            <div class="relative w-full h-full rounded-lg overflow-hidden border border-indigo-500/40 bg-studio-bg flex items-center justify-center">
+                                <img id="compareResultImg" src="" alt="合成結果圖" class="w-full h-full object-contain">
+                                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-indigo-600/90 text-[10px] font-medium text-white">合成結果</span>
+                            </div>
+                        </div>
+
+                        <!-- 3C. 互動滑桿前後對比模式 -->
+                        <div id="sliderViewContainer" class="hidden relative w-full h-full select-none overflow-hidden bg-black/40">
+                            <!-- 底層：合成結果圖 -->
+                            <img id="sliderResultImg" src="" alt="合成結果" class="absolute inset-0 w-full h-full object-contain pointer-events-none">
+                            <!-- 上層裁切：原始場景圖 -->
+                            <div id="sliderClipLayer" class="absolute inset-0 overflow-hidden pointer-events-none" style="clip-path: inset(0 50% 0 0);">
+                                <img id="sliderOriginalImg" src="" alt="原始場景" class="w-full h-full object-contain">
+                            </div>
+                            <!-- 中央拖曳分隔線 -->
+                            <div id="sliderDivider" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.8)] pointer-events-none" style="left: 50%;">
+                                <div class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
+                                    <i data-lucide="move-horizontal" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <!-- 標籤 -->
+                            <span class="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/70 text-[10px] text-gray-200 pointer-events-none">原始場景</span>
+                            <span class="absolute top-3 right-3 px-2 py-0.5 rounded bg-indigo-600/85 text-[10px] text-white pointer-events-none">合成結果</span>
+                            <!-- 透明全覆蓋拖曳控制 -->
+                            <input type="range" id="compareRangeInput" min="0" max="100" value="50" aria-label="前後對比滑桿" class="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize z-10">
+                        </div>
+                    </div>
+
+                    <!-- 生成結果操作列與參數摘要 -->
+                    <div id="resultActions" class="hidden mt-4 space-y-3">
+                        <div class="bg-studio-card rounded-xl p-3 border border-studio-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="space-y-0.5">
+                                <div class="text-[11px] text-gray-400 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    <span>已套用合成參數</span>
+                                    <span id="usedModelBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-studio-panel text-indigo-300 border border-studio-border"></span>
+                                </div>
+                                <p id="resultSummaryText" class="text-xs text-gray-200 leading-relaxed"></p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            <button id="downloadPngBtn" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/20 transition-all active:scale-95">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                <span>下載 PNG</span>
+                            </button>
+                            <button id="downloadJpgBtn" type="button" class="py-2.5 px-3 rounded-xl bg-studio-card hover:bg-gray-800 text-gray-100 border border-studio-border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95">
+                                <i data-lucide="file-image" class="w-4 h-4 text-indigo-400"></i>
+                                <span>下載 JPG</span>
+                            </button>
+                            <button id="regenerateBtn" type="button" class="col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                <span>重新生成</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 全螢幕放大檢視燈箱 (Lightbox Modal) -->
+    <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+            <span class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="zoom-in" class="w-4 h-4 text-indigo-400"></i>
+                高解析合成結果檢視
+            </span>
+            <div class="flex items-center gap-2">
+                <button type="button" id="lightboxDownloadBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>下載原圖</span>
+                </button>
+                <button type="button" id="closeLightboxBtn" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+        <div class="flex-1 p-4 flex items-center justify-center overflow-auto">
+            <img id="lightboxImage" src="" alt="全螢幕放大預覽" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl">
+        </div>
+    </div>
+
+    <script>
+        // 初始化 Lucide 圖示
+        lucide.createIcons();
+
+        // 應用程式全域狀態
+        const state = {
+            appMode: 'replace', // 'replace' (人物替換模式) | 'insert' (無人物場景新增人物)
+            gender: 'female', // 'female' (女性) | 'male' (男性) | 'auto' (依第 2 張參考圖自動判斷)
+            aspectMode: 'auto', // 'auto' | '3:4' | '9:16' | '4:3' | '16:9'
+            sceneWidth: 800,
+            sceneHeight: 600,
+            sceneAspectRatio: '4:3',
+            sceneDataUrl: null,
+            sceneBase64: null,
+            sceneMimeType: 'image/jpeg',
+            personWidth: 600,
+            personHeight: 600,
+            personDataUrl: null,
+            personBase64: null,
+            personMimeType: 'image/jpeg',
+            resultDataUrl: null,
+            isGenerating: false,
+            activeDropzone: 'scene', // 記錄最後點擊或聚焦的上傳區，方便 Ctrl+V 貼上
+            currentViewMode: 'single'
+        };
+
+        // DOM 元素集中管理
+        const el = {
+            headerApiKeyBtn: document.getElementById('headerApiKeyBtn'),
+            headerApiKeyBtnText: document.getElementById('headerApiKeyBtnText'),
+            modeReplaceBtn: document.getElementById('modeReplaceBtn'),
+            modeInsertBtn: document.getElementById('modeInsertBtn'),
+            genderSummaryBadge: document.getElementById('genderSummaryBadge'),
+            aspectBadge: document.getElementById('aspectBadge'),
+            canvasViewport: document.getElementById('canvasViewport'),
+            sceneSlotTitle: document.getElementById('sceneSlotTitle'),
+            sceneSlotBadge: document.getElementById('sceneSlotBadge'),
+            sceneUploadMainText: document.getElementById('sceneUploadMainText'),
+            sceneUploadSubText: document.getElementById('sceneUploadSubText'),
+            personSlotTitle: document.getElementById('personSlotTitle'),
+            personSlotBadge: document.getElementById('personSlotBadge'),
+            personUploadMainText: document.getElementById('personUploadMainText'),
+            personUploadSubText: document.getElementById('personUploadSubText'),
+            lockSceneDesc: document.getElementById('lockSceneDesc'),
+            insertModeControls: document.getElementById('insertModeControls'),
+            placementSelect: document.getElementById('placementSelect'),
+            poseSelect: document.getElementById('poseSelect'),
+            contactShadowCheck: document.getElementById('contactShadowCheck'),
+            generateBtnText: document.getElementById('generateBtnText'),
+            emptyStateHintText: document.getElementById('emptyStateHintText'),
+
+            sceneInput: document.getElementById('sceneInput'),
+            sceneDropzone: document.getElementById('sceneDropzone'),
+            scenePlaceholder: document.getElementById('scenePlaceholder'),
+            scenePreview: document.getElementById('scenePreview'),
+            sceneOrientationTag: document.getElementById('sceneOrientationTag'),
+            sceneOverlay: document.getElementById('sceneOverlay'),
+            clearSceneBtn: document.getElementById('clearSceneBtn'),
+            sceneUrlInput: document.getElementById('sceneUrlInput'),
+
+            personInput: document.getElementById('personInput'),
+            personDropzone: document.getElementById('personDropzone'),
+            personPlaceholder: document.getElementById('personPlaceholder'),
+            personPreview: document.getElementById('personPreview'),
+            personOrientationTag: document.getElementById('personOrientationTag'),
+            personOverlay: document.getElementById('personOverlay'),
+            clearPersonBtn: document.getElementById('clearPersonBtn'),
+            personUrlInput: document.getElementById('personUrlInput'),
+
+            lockSceneCheck: document.getElementById('lockSceneCheck'),
+            removeWhiteboardCheck: document.getElementById('removeWhiteboardCheck'),
+            wbStatusTag: document.getElementById('wbStatusTag'),
+            ageSlider: document.getElementById('ageSlider'),
+            ageInput: document.getElementById('ageInput'),
+            heightSlider: document.getElementById('heightSlider'),
+            heightInput: document.getElementById('heightInput'),
+            skinSelect: document.getElementById('skinSelect'),
+            bodySelect: document.getElementById('bodySelect'),
+            customPrompt: document.getElementById('customPrompt'),
+            syncPromptBtn: document.getElementById('syncPromptBtn'),
+            apiKeyPanel: document.getElementById('apiKeyPanel'),
+            manualApiKeyInput: document.getElementById('manualApiKeyInput'),
+            toggleKeyVisibilityBtn: document.getElementById('toggleKeyVisibilityBtn'),
+            saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
+            apiKeyStatusBadge: document.getElementById('apiKeyStatusBadge'),
+
+            generateBtn: document.getElementById('generateBtn'),
+            loadSampleBtn: document.getElementById('loadSampleBtn'),
+            resetAllBtn: document.getElementById('resetAllBtn'),
+            retryBtn: document.getElementById('retryBtn'),
+            focusApiKeyBtn: document.getElementById('focusApiKeyBtn'),
+
+            viewModeTabs: document.getElementById('viewModeTabs'),
+            renderStatusBadge: document.getElementById('renderStatusBadge'),
+            progressBarWrapper: document.getElementById('progressBarWrapper'),
+            progressStepText: document.getElementById('progressStepText'),
+            progressPercentText: document.getElementById('progressPercentText'),
+            progressFill: document.getElementById('progressFill'),
+            stepIndicators: [
+                document.getElementById('stepIndicator1'),
+                document.getElementById('stepIndicator2'),
+                document.getElementById('stepIndicator3'),
+                document.getElementById('stepIndicator4')
+            ],
+
+            errorAlertBox: document.getElementById('errorAlertBox'),
+            errorDetailText: document.getElementById('errorDetailText'),
+
+            resultEmptyState: document.getElementById('resultEmptyState'),
+            resultLoadingOverlay: document.getElementById('resultLoadingOverlay'),
+            loadingModelTag: document.getElementById('loadingModelTag'),
+
+            singleViewContainer: document.getElementById('singleViewContainer'),
+            resultImage: document.getElementById('resultImage'),
+            openLightboxBtn: document.getElementById('openLightboxBtn'),
+
+            sideBySideViewContainer: document.getElementById('sideBySideViewContainer'),
+            compareOriginalImg: document.getElementById('compareOriginalImg'),
+            compareResultImg: document.getElementById('compareResultImg'),
+
+            sliderViewContainer: document.getElementById('sliderViewContainer'),
+            sliderResultImg: document.getElementById('sliderResultImg'),
+            sliderOriginalImg: document.getElementById('sliderOriginalImg'),
+            sliderClipLayer: document.getElementById('sliderClipLayer'),
+            sliderDivider: document.getElementById('sliderDivider'),
+            compareRangeInput: document.getElementById('compareRangeInput'),
+
+            resultActions: document.getElementById('resultActions'),
+            usedModelBadge: document.getElementById('usedModelBadge'),
+            resultSummaryText: document.getElementById('resultSummaryText'),
+            downloadPngBtn: document.getElementById('downloadPngBtn'),
+            downloadJpgBtn: document.getElementById('downloadJpgBtn'),
+            regenerateBtn: document.getElementById('regenerateBtn'),
+
+            lightboxModal: document.getElementById('lightboxModal'),
+            lightboxImage: document.getElementById('lightboxImage'),
+            lightboxDownloadBtn: document.getElementById('lightboxDownloadBtn'),
+            closeLightboxBtn: document.getElementById('closeLightboxBtn'),
+
+            toastContainer: document.getElementById('toastContainer')
+        };
+
+        // 顯示非阻塞式通知訊息
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const styles = {
+                info: 'bg-studio-card border-indigo-500/50 text-gray-100',
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+                error: 'bg-red-950/95 border-red-500/50 text-red-100',
+                warning: 'bg-amber-950/95 border-amber-500/50 text-amber-100'
+            };
+            const icons = {
+                info: 'info',
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                warning: 'alert-triangle'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type]}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1 leading-snug">${message}</span>
+            `;
+
+            el.toastContainer.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // 更新四階段進度條狀態
+        function setProgressStep(stepNumber, labelText) {
+            el.progressBarWrapper.classList.remove('hidden');
+            const percents = [25, 50, 80, 100];
+            const pct = percents[stepNumber - 1] || 25;
+
+            el.progressStepText.innerHTML = `
+                <i data-lucide="${stepNumber === 4 ? 'check-circle-2' : 'loader-2'}" class="w-3.5 h-3.5 ${stepNumber === 4 ? 'text-emerald-400' : 'animate-spin'}"></i>
+                <span>階段 ${stepNumber}/4：${labelText}</span>
+            `;
+            el.progressPercentText.textContent = `${pct}%`;
+            el.progressFill.style.width = `${pct}%`;
+
+            el.stepIndicators.forEach((node, idx) => {
+                if (idx + 1 <= stepNumber) {
+                    node.classList.add('text-indigo-400', 'font-medium');
+                    node.classList.remove('text-gray-500');
+                } else {
+                    node.classList.remove('text-indigo-400', 'font-medium');
+                    node.classList.add('text-gray-500');
+                }
+            });
+            lucide.createIcons({ root: el.progressStepText });
+        }
+
+        // 觸發檔案上傳對話框
+        function triggerUpload(inputId, event) {
+            if (event) event.stopPropagation();
+            document.getElementById(inputId).click();
+        }
+
+        // 清除已上傳的圖片
+        function clearImage(type, event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            if (type === 'scene') {
+                state.sceneDataUrl = null;
+                state.sceneBase64 = null;
+                state.sceneAspectRatio = '4:3';
+                el.sceneInput.value = '';
+                el.scenePreview.src = '';
+                el.scenePreview.classList.add('hidden');
+                el.sceneOrientationTag.classList.add('hidden');
+                el.sceneOverlay.classList.add('hidden');
+                el.clearSceneBtn.classList.add('hidden');
+                el.scenePlaceholder.classList.remove('hidden');
+                updateViewportAspect();
+            } else {
+                state.personDataUrl = null;
+                state.personBase64 = null;
+                el.personInput.value = '';
+                el.personPreview.src = '';
+                el.personPreview.classList.add('hidden');
+                el.personOrientationTag.classList.add('hidden');
+                el.personOverlay.classList.add('hidden');
+                el.clearPersonBtn.classList.add('hidden');
+                el.personPlaceholder.classList.remove('hidden');
+            }
+        }
+
+        // 綁定檔案選擇、拖放與剪貼簿事件
+        function setupImageSlotEvents(type, inputEl, dropzoneEl) {
+            inputEl.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (file) processImageBlobOrFile(file, type);
+            });
+
+            dropzoneEl.addEventListener('focus', () => { state.activeDropzone = type; });
+            dropzoneEl.addEventListener('mouseenter', () => { state.activeDropzone = type; });
+
+            ['dragenter', 'dragover'].forEach(evtName => {
+                dropzoneEl.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzoneEl.classList.add('border-indigo-400', 'bg-indigo-500/10');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(evtName => {
+                dropzoneEl.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzoneEl.classList.remove('border-indigo-400', 'bg-indigo-500/10');
+                });
+            });
+
+            dropzoneEl.addEventListener('drop', (e) => {
+                const file = e.dataTransfer?.files?.[0];
+                if (file) processImageBlobOrFile(file, type);
+            });
+        }
+
+        setupImageSlotEvents('scene', el.sceneInput, el.sceneDropzone);
+        setupImageSlotEvents('person', el.personInput, el.personDropzone);
+
+        // 全域 Ctrl+V / Cmd+V 貼上圖片支援
+        window.addEventListener('paste', (e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    e.preventDefault();
+                    const blob = item.getAsFile();
+                    const targetSlot = state.activeDropzone || (!state.sceneBase64 ? 'scene' : 'person');
+                    processImageBlobOrFile(blob, targetSlot);
+                    break;
+                }
+            }
+        });
+
+        // 一鍵讀取剪貼簿圖片按鈕
+        async function readClipboardForSlot(type) {
+            state.activeDropzone = type;
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.read) {
+                    showToast('請直接點一下圖片框並按鍵盤 Ctrl+V（Mac 請按 Cmd+V）貼上複製的圖片！', 'info');
+                    (type === 'scene' ? el.sceneDropzone : el.personDropzone).focus();
+                    return;
+                }
+                const clipboardItems = await navigator.clipboard.read();
+                for (const item of clipboardItems) {
+                    const imageType = item.types.find(t => t.startsWith('image/'));
+                    if (imageType) {
+                        const blob = await item.getType(imageType);
+                        processImageBlobOrFile(blob, type);
+                        return;
+                    }
+                }
+                showToast('剪貼簿中目前沒有圖片，請先複製圖片或截圖後再試一次', 'warning');
+            } catch (err) {
+                showToast('瀏覽器限制按鈕讀取剪貼簿，請直接點選圖框後按 Ctrl+V 貼上！', 'info');
+                (type === 'scene' ? el.sceneDropzone : el.personDropzone).focus();
+            }
+        }
+
+        // 透過圖片網址（URL）載入圖片
+        async function loadImageFromUrl(type) {
+            const urlInput = type === 'scene' ? el.sceneUrlInput : el.personUrlInput;
+            const rawUrl = urlInput.value.trim();
+            if (!rawUrl) {
+                showToast('請先輸入有效的圖片網址（https://...）', 'warning');
+                return;
+            }
+            try {
+                showToast('正在從網址下載並轉換圖片...', 'info');
+                const resp = await fetch(rawUrl);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const blob = await resp.blob();
+                if (!blob.type.startsWith('image/')) throw new Error('網址內容非圖片格式');
+                processImageBlobOrFile(blob, type);
+            } catch (err) {
+                showToast('該網址受跨網域 (CORS) 限制無法直接讀取，建議對圖片按右鍵「複製影像」後按 Ctrl+V 貼上！', 'warning');
+            }
+        }
+
+        // 載入並自動縮放圖片至合理尺寸（避免超過 API 負載上限）
+        function processImageBlobOrFile(fileOrBlob, type) {
+            if (!fileOrBlob || !fileOrBlob.type.startsWith('image/')) {
+                showToast('請提供有效的圖片檔案（JPG、PNG 或 WebP）', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 1280;
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > maxDim || height > maxDim) {
+                        if (width > height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const mimeType = fileOrBlob.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                    const dataUrl = canvas.toDataURL(mimeType, 0.92);
+                    const base64Data = dataUrl.split(',')[1];
+
+                    applyLoadedImage(type, dataUrl, base64Data, mimeType, width, height);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(fileOrBlob);
+        }
+
+        // 將任意圖片寬高映射至 Gemini API 支援的標準長寬比例
+        function detectClosestAspectRatio(w, h) {
+            const ratio = w / h;
+            const targets = [
+                { label: '9:16', val: 9 / 16 },
+                { label: '3:4', val: 3 / 4 },
+                { label: '1:1', val: 1 },
+                { label: '4:3', val: 4 / 3 },
+                { label: '16:9', val: 16 / 9 }
+            ];
+            let closest = targets[0];
+            let minDiff = Math.abs(ratio - targets[0].val);
+            for (const t of targets) {
+                const diff = Math.abs(ratio - t.val);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    closest = t;
+                }
+            }
+            return closest.label;
+        }
+
+        // 取得最終生效的輸出長寬比
+        function getEffectiveAspectRatio() {
+            if (state.aspectMode === 'auto') {
+                return state.sceneAspectRatio || '4:3';
+            }
+            return state.aspectMode;
+        }
+
+        // 依據目前設定更新右側畫布長寬比例與徽章
+        function updateViewportAspect() {
+            const effective = getEffectiveAspectRatio();
+            const isVertical = effective === '9:16' || effective === '3:4';
+
+            el.canvasViewport.classList.remove('aspect-[4/3]', 'aspect-[16/9]', 'aspect-[3/4]', 'aspect-[9/16]', 'aspect-square', 'max-w-md');
+            if (effective === '9:16') {
+                el.canvasViewport.classList.add('aspect-[9/16]', 'max-w-md');
+            } else if (effective === '3:4') {
+                el.canvasViewport.classList.add('aspect-[3/4]', 'max-w-md');
+            } else if (effective === '16:9') {
+                el.canvasViewport.classList.add('aspect-[16/9]');
+            } else if (effective === '1:1') {
+                el.canvasViewport.classList.add('aspect-square');
+            } else {
+                el.canvasViewport.classList.add('aspect-[4/3]');
+            }
+
+            const modePrefix = state.aspectMode === 'auto' ? '自動原比例' : '指定比例';
+            el.aspectBadge.textContent = `${modePrefix}：${effective}（${isVertical ? '垂直直式' : '橫式/方形'}）`;
+        }
+
+        function setOutputAspectMode(mode) {
+            state.aspectMode = mode;
+            document.querySelectorAll('.aspect-btn').forEach(btn => {
+                if (btn.dataset.aspect === mode) {
+                    btn.className = 'aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white border border-indigo-500 shadow-sm transition-all';
+                } else {
+                    btn.className = 'aspect-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all';
+                }
+            });
+            updateViewportAspect();
+            syncPromptFromParameters();
+        }
+
+        document.querySelectorAll('.aspect-btn').forEach(btn => {
+            btn.addEventListener('click', () => setOutputAspectMode(btn.dataset.aspect));
+        });
+
+        function applyLoadedImage(type, dataUrl, base64Data, mimeType, width = 800, height = 600) {
+            const isPortrait = height > width;
+            const detectedRatio = detectClosestAspectRatio(width, height);
+            const orientationLabel = `${isPortrait ? '垂直直式' : (width === height ? '正方形' : '橫式')} ${width}×${height} (${detectedRatio})`;
+
+            if (type === 'scene') {
+                state.sceneDataUrl = dataUrl;
+                state.sceneBase64 = base64Data;
+                state.sceneMimeType = mimeType;
+                state.sceneWidth = width;
+                state.sceneHeight = height;
+                state.sceneAspectRatio = detectedRatio;
+
+                el.scenePreview.src = dataUrl;
+                el.scenePreview.classList.remove('hidden');
+                el.sceneOrientationTag.textContent = orientationLabel;
+                el.sceneOrientationTag.classList.remove('hidden');
+                el.sceneOverlay.classList.remove('hidden');
+                el.clearSceneBtn.classList.remove('hidden');
+                el.scenePlaceholder.classList.add('hidden');
+                el.compareOriginalImg.src = dataUrl;
+                el.sliderOriginalImg.src = dataUrl;
+
+                updateViewportAspect();
+                syncPromptFromParameters();
+                showToast(
+                    `${state.appMode === 'insert' ? '已載入第 1 張空景圖' : '已載入第 1 張場景圖'}（偵測為${isPortrait ? '垂直直式照片' : '橫式照片'} ${detectedRatio}）`,
+                    'success'
+                );
+            } else {
+                state.personDataUrl = dataUrl;
+                state.personBase64 = base64Data;
+                state.personMimeType = mimeType;
+                state.personWidth = width;
+                state.personHeight = height;
+
+                el.personPreview.src = dataUrl;
+                el.personPreview.classList.remove('hidden');
+                el.personOrientationTag.textContent = orientationLabel;
+                el.personOrientationTag.classList.remove('hidden');
+                el.personOverlay.classList.remove('hidden');
+                el.clearPersonBtn.classList.remove('hidden');
+                el.personPlaceholder.classList.add('hidden');
+                showToast(
+                    `${state.appMode === 'insert' ? '已載入第 2 張要加入的人物圖' : '已載入第 2 張目標人物圖'}（${isPortrait ? '垂直人像' : '橫式人像'}）`,
+                    'success'
+                );
+            }
+        }
+
+        // 依據性別、年齡與身高動態更新皮膚狀態與身材比例選單選項
+        function updateGenderDependentOptions() {
+            const age = el.ageInput.value || 46;
+            const height = el.heightInput.value || 165;
+            const prevSkinIdx = el.skinSelect.selectedIndex >= 0 ? el.skinSelect.selectedIndex : 0;
+            const prevBodyIdx = el.bodySelect.selectedIndex >= 0 ? el.bodySelect.selectedIndex : 0;
+
+            let skinOptions = [];
+            let bodyOptions = [];
+
+            if (state.gender === 'male') {
+                el.genderSummaryBadge.textContent = '男性特徵模式';
+                el.genderSummaryBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30';
+                skinOptions = [
+                    `自然男性熟齡膚質，保留真實皮膚紋理、毛孔與剛毅輪廓細節不過度磨皮`,
+                    `健康麥色男性膚質，自然氣色與真實臉部光影紋理`,
+                    `寫實男性日常膚質，保留自然眼周細紋、下顎線條與微鬚根質感`
+                ];
+                bodyOptions = [
+                    `符合 ${height}cm 男性自然勻稱比例，肩寬立體且與周圍人物高度透視協調`,
+                    `符合 ${height}cm 男性端正俐落體態，肩背線條挺拔且與環境比例精準`,
+                    `符合 ${height}cm 男性標準身形，頭身比、肩寬與坐姿/站姿透視完全一致`
+                ];
+            } else if (state.gender === 'auto') {
+                el.genderSummaryBadge.textContent = '自動判斷參考圖性別';
+                el.genderSummaryBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30';
+                skinOptions = [
+                    `依第 2 張參考圖性別特徵呈現 ${age} 歲自然熟齡膚質，保留真實細節不過度磨皮`,
+                    `依第 2 張參考圖性別特徵呈現溫潤健康膚質，自然氣色與真實紋理`,
+                    `依第 2 張參考圖性別特徵呈現寫實日常膚質，保留自然毛孔與眼周細紋`
+                ];
+                bodyOptions = [
+                    `依第 2 張參考圖性別特徵調整為 ${height}cm 自然勻稱比例，肩寬與頭身比與周圍環境協調`,
+                    `依第 2 張參考圖性別特徵調整為 ${height}cm 端莊俐落體態，輪廓比例精準`,
+                    `依第 2 張參考圖性別特徵調整為 ${height}cm 標準身形，坐姿/站姿透視完全一致`
+                ];
+            } else {
+                el.genderSummaryBadge.textContent = '女性特徵模式';
+                el.genderSummaryBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-pink-500/15 text-pink-300 border border-pink-500/30';
+                skinOptions = [
+                    `自然女性熟齡膚質，保留真實細節與柔和光澤不過度磨皮`,
+                    `溫潤健康女性膚質，自然氣色與真實細膩紋理`,
+                    `寫實女性日常光澤肌，保留自然毛孔與眼周細紋質感`
+                ];
+                bodyOptions = [
+                    `符合 ${height}cm 女性自然勻稱比例，肩寬柔和且與周圍人物高度透視協調`,
+                    `符合 ${height}cm 女性端莊俐落體態，肩線自然且與環境比例精準`,
+                    `符合 ${height}cm 女性溫婉標準身形，頭身比與坐姿/站姿透視完全一致`
+                ];
+            }
+
+            el.skinSelect.innerHTML = skinOptions.map((opt, idx) =>
+                `<option value="${opt}" ${idx === prevSkinIdx ? 'selected' : ''}>${opt}</option>`
+            ).join('');
+
+            el.bodySelect.innerHTML = bodyOptions.map((opt, idx) =>
+                `<option value="${opt}" ${idx === prevBodyIdx ? 'selected' : ''}>${opt}</option>`
+            ).join('');
+        }
+
+        // 切換目標人物性別
+        function setTargetGender(gender) {
+            state.gender = gender;
+            document.querySelectorAll('.gender-btn').forEach(btn => {
+                if (btn.dataset.gender === gender) {
+                    btn.className = 'gender-btn py-2 px-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white border border-indigo-500 shadow-sm transition-all flex items-center justify-center gap-1.5';
+                } else {
+                    btn.className = 'gender-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-panel text-gray-300 hover:text-white border border-studio-border transition-all flex items-center justify-center gap-1.5';
+                }
+            });
+            updateGenderDependentOptions();
+            syncPromptFromParameters();
+        }
+
+        document.querySelectorAll('.gender-btn').forEach(btn => {
+            btn.addEventListener('click', () => setTargetGender(btn.dataset.gender));
+        });
+
+        // 綁定年齡、身高滑桿與數字輸入框雙向同步
+        function bindSliderAndNumber(sliderEl, numberEl, minVal, maxVal) {
+            sliderEl.addEventListener('input', () => {
+                numberEl.value = sliderEl.value;
+                updateGenderDependentOptions();
+                syncPromptFromParameters();
+            });
+            numberEl.addEventListener('input', () => {
+                let v = parseInt(numberEl.value, 10);
+                if (isNaN(v)) return;
+                v = Math.max(minVal, Math.min(maxVal, v));
+                sliderEl.value = v;
+                updateGenderDependentOptions();
+                syncPromptFromParameters();
+            });
+            numberEl.addEventListener('blur', () => {
+                let v = parseInt(numberEl.value, 10);
+                if (isNaN(v)) v = minVal;
+                v = Math.max(minVal, Math.min(maxVal, v));
+                numberEl.value = v;
+                sliderEl.value = v;
+                updateGenderDependentOptions();
+                syncPromptFromParameters();
+            });
+        }
+
+        bindSliderAndNumber(el.ageSlider, el.ageInput, 18, 85);
+        bindSliderAndNumber(el.heightSlider, el.heightInput, 140, 200);
+
+        el.skinSelect.addEventListener('change', syncPromptFromParameters);
+        el.bodySelect.addEventListener('change', syncPromptFromParameters);
+        el.lockSceneCheck.addEventListener('change', syncPromptFromParameters);
+        el.removeWhiteboardCheck.addEventListener('change', () => {
+            if (el.removeWhiteboardCheck.checked) {
+                el.wbStatusTag.textContent = '已啟用無痕移除';
+                el.wbStatusTag.className = 'text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+            } else {
+                el.wbStatusTag.textContent = '保留原白板';
+                el.wbStatusTag.className = 'text-[10px] font-medium px-2 py-0.5 rounded bg-gray-500/15 text-gray-400 border border-gray-500/30 shrink-0';
+            }
+            syncPromptFromParameters();
+        });
+
+        // 取得性別中文標籤
+        function getGenderDescriptor() {
+            if (state.gender === 'male') return '男性';
+            if (state.gender === 'auto') return '依第2張參考圖自動判斷性別之';
+            return '女性';
+        }
+
+        // 自動依參數與目前模式同步指令文本框
+        function syncPromptFromParameters() {
+            const age = el.ageInput.value;
+            const height = el.heightInput.value;
+            const skin = el.skinSelect.value;
+            const body = el.bodySelect.value;
+            const pose = el.poseSelect.value;
+            const lockScene = el.lockSceneCheck.checked;
+            const removeWb = el.removeWhiteboardCheck.checked;
+            const genderLabel = getGenderDescriptor();
+            const effectiveAspect = getEffectiveAspectRatio();
+            const isVertical = effectiveAspect === '9:16' || effectiveAspect === '3:4';
+            const orientationDesc = isVertical ? `保持垂直直式構圖（${effectiveAspect}）` : `保持${effectiveAspect}構圖`;
+
+            const parts = [];
+            if (state.appMode === 'insert') {
+                const placement = el.placementSelect.value;
+                const contactShadow = el.contactShadowCheck.checked;
+                parts.push(lockScene ? `嚴格保持第1張圖無人物空景的空間結構、家具與光影不變，並${orientationDesc}` : `參考第1張圖空景環境並${orientationDesc}`);
+                if (removeWb) parts.push('移除白板並修補原處牆面');
+                parts.push(`將第2張${genderLabel}人物（${age}歲、身高${height}cm、${skin}、${body}）自然加入空景中，站位於「${placement}」，姿態與視線為「${pose}」`);
+                if (contactShadow) parts.push('自動匹配環境光色溫並生成真實地面接觸陰影');
+            } else {
+                parts.push(lockScene ? `嚴格保持第1張圖原始場景與其他人物不變，並${orientationDesc}` : `參考第1張圖環境背景並${orientationDesc}`);
+                parts.push(removeWb ? '移除白板並修補原處牆面' : '保留原背景白板');
+                parts.push(`將第2張${genderLabel}人物（${age}歲、身高${height}cm、${skin}、${body}）無痕替換至原人物位置，姿態與視線為「${pose}」`);
+            }
+            el.customPrompt.value = parts.join('，') + '。';
+        }
+
+        // 切換功能模式（Mode 1: 人物替換模式 / Mode 2: 無人物場景新增人物）
+        function switchAppMode(mode) {
+            state.appMode = mode;
+            const isInsert = mode === 'insert';
+
+            // 切換分頁按鈕樣式
+            el.modeReplaceBtn.className = !isInsert
+                ? 'mode-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-600/20 transition-all'
+                : 'mode-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-studio-card transition-all';
+
+            el.modeInsertBtn.className = isInsert
+                ? 'mode-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-600/20 transition-all'
+                : 'mode-tab-btn py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-studio-card transition-all';
+
+            // 更新雙圖上傳卡片文案
+            if (isInsert) {
+                el.sceneSlotTitle.textContent = '第 1 張：無人物空景圖 (Empty Scene)';
+                el.sceneSlotBadge.textContent = '空景架構與光影鎖定';
+                el.sceneUploadMainText.textContent = '上傳無人物空景圖';
+                el.sceneUploadSubText.textContent = '室內空間、辦公室或風景空景';
+
+                el.personSlotTitle.textContent = '第 2 張：要加入的人物圖 (Person to Add)';
+                el.personSlotBadge.textContent = '欲加入空景之人物';
+                el.personUploadMainText.textContent = '上傳要加入的人物圖';
+                el.personUploadSubText.textContent = '清晰正面或半身/全身人像';
+
+                el.lockSceneDesc.textContent = '鎖定第 1 張無人物空景的空間結構、建築家具、鏡頭透視與原始光影。';
+                el.insertModeControls.classList.remove('hidden');
+                el.generateBtnText.textContent = '開始空景新增人物合成';
+                el.emptyStateHintText.textContent = '請上傳「第 1 張無人物空景圖」與「第 2 張要加入的人物圖」，或點擊右上角「一鍵載入範例測試圖」後按下「開始空景新增人物合成」。';
+                el.removeWhiteboardCheck.checked = false;
+                el.removeWhiteboardCheck.dispatchEvent(new Event('change'));
+            } else {
+                el.sceneSlotTitle.textContent = '第 1 張：原始場景圖';
+                el.sceneSlotBadge.textContent = '背景與他人不變';
+                el.sceneUploadMainText.textContent = '上傳原始場景圖';
+                el.sceneUploadSubText.textContent = '含原人物與白板背景';
+
+                el.personSlotTitle.textContent = '第 2 張：目標替換人物圖';
+                el.personSlotBadge.textContent = '欲融入之人物';
+                el.personUploadMainText.textContent = '上傳目標替換人物';
+                el.personUploadSubText.textContent = '清晰正面或半身人像';
+
+                el.lockSceneDesc.textContent = '鎖定第 1 張圖的空間結構、鏡頭視角、光影、家具與周圍其他人物。';
+                el.insertModeControls.classList.add('hidden');
+                el.generateBtnText.textContent = '開始替換合成';
+                el.emptyStateHintText.textContent = '請上傳「第 1 張原始場景圖」與「第 2 張目標人物圖」，或點擊右上角「一鍵載入範例測試圖」後按下「開始替換合成」。';
+                el.removeWhiteboardCheck.checked = true;
+                el.removeWhiteboardCheck.dispatchEvent(new Event('change'));
+            }
+
+            syncPromptFromParameters();
+        }
+
+        el.modeReplaceBtn.addEventListener('click', () => switchAppMode('replace'));
+        el.modeInsertBtn.addEventListener('click', () => switchAppMode('insert'));
+        el.placementSelect.addEventListener('change', syncPromptFromParameters);
+        el.poseSelect.addEventListener('change', syncPromptFromParameters);
+        el.contactShadowCheck.addEventListener('change', syncPromptFromParameters);
+
+        el.syncPromptBtn.addEventListener('click', () => {
+            syncPromptFromParameters();
+            showToast('已根據目前參數同步更新合成指令', 'info');
+        });
+
+        // 一鍵載入範例測試圖（依目前模式動態生成對應的場景測試圖）
+        function generateSampleImages() {
+            const isInsert = state.appMode === 'insert';
+
+            // 1. 繪製第 1 張：Mode 1 為「含原人物與白板之會議室」；Mode 2 為「陽光灑入的無人物現代客廳/書房空景」
+            const c1 = document.createElement('canvas');
+            c1.width = 800;
+            c1.height = 600;
+            const ctx1 = c1.getContext('2d');
+
+            if (isInsert) {
+                // Mode 2：無人物陽光室內空景圖
+                const wallGrad = ctx1.createLinearGradient(0, 0, 800, 450);
+                wallGrad.addColorStop(0, '#f3efe8');
+                wallGrad.addColorStop(1, '#dfd7c8');
+                ctx1.fillStyle = wallGrad;
+                ctx1.fillRect(0, 0, 800, 440);
+
+                // 木質地板
+                const floorGrad = ctx1.createLinearGradient(0, 440, 0, 600);
+                floorGrad.addColorStop(0, '#b08968');
+                floorGrad.addColorStop(1, '#7f5539');
+                ctx1.fillStyle = floorGrad;
+                ctx1.fillRect(0, 440, 800, 160);
+
+                // 落地窗與自然採光
+                ctx1.fillStyle = '#fffbeb';
+                ctx1.fillRect(45, 50, 165, 355);
+                ctx1.strokeStyle = '#78716c';
+                ctx1.lineWidth = 5;
+                ctx1.strokeRect(45, 50, 165, 355);
+                ctx1.beginPath();
+                ctx1.moveTo(127, 50);
+                ctx1.lineTo(127, 405);
+                ctx1.moveTo(45, 225);
+                ctx1.lineTo(210, 225);
+                ctx1.stroke();
+
+                // 牆上極簡掛畫
+                ctx1.fillStyle = '#ffffff';
+                ctx1.fillRect(320, 95, 150, 110);
+                ctx1.strokeStyle = '#57534e';
+                ctx1.lineWidth = 4;
+                ctx1.strokeRect(320, 95, 150, 110);
+                ctx1.fillStyle = '#94a3b8';
+                ctx1.beginPath();
+                ctx1.arc(395, 150, 28, 0, Math.PI * 2);
+                ctx1.fill();
+
+                // 右側原木書桌與單椅（空無一人）
+                ctx1.fillStyle = '#78350f';
+                ctx1.fillRect(535, 345, 220, 16);
+                ctx1.fillRect(555, 361, 14, 115);
+                ctx1.fillRect(720, 361, 14, 115);
+                // 桌上檯燈與書本
+                ctx1.fillStyle = '#e7e5e4';
+                ctx1.beginPath();
+                ctx1.moveTo(670, 275);
+                ctx1.lineTo(715, 275);
+                ctx1.lineTo(705, 245);
+                ctx1.lineTo(680, 245);
+                ctx1.closePath();
+                ctx1.fill();
+                ctx1.fillRect(689, 275, 6, 70);
+
+                // 右後角落大型室內龜背芋植栽
+                ctx1.fillStyle = '#a8a29e';
+                ctx1.fillRect(485, 365, 42, 55);
+                ctx1.fillStyle = '#15803d';
+                ctx1.beginPath();
+                ctx1.arc(506, 335, 36, 0, Math.PI * 2);
+                ctx1.arc(485, 350, 24, 0, Math.PI * 2);
+                ctx1.arc(526, 348, 25, 0, Math.PI * 2);
+                ctx1.fill();
+            } else {
+                // Mode 1：辦公室會議場景圖（含背景大型白板、左側男同事、中央原講者、右側盆栽與會議桌）
+                const wallGrad = ctx1.createLinearGradient(0, 0, 0, 460);
+                wallGrad.addColorStop(0, '#e5e7eb');
+                wallGrad.addColorStop(1, '#d1d5db');
+                ctx1.fillStyle = wallGrad;
+                ctx1.fillRect(0, 0, 800, 460);
+
+                // 左側窗戶光影
+                ctx1.fillStyle = '#f8fafc';
+                ctx1.fillRect(25, 45, 110, 290);
+                ctx1.strokeStyle = '#94a3b8';
+                ctx1.lineWidth = 4;
+                ctx1.strokeRect(25, 45, 110, 290);
+
+                // 背景大型白板（待移除目標）
+                ctx1.fillStyle = '#ffffff';
+                ctx1.fillRect(210, 65, 390, 230);
+                ctx1.strokeStyle = '#64748b';
+                ctx1.lineWidth = 6;
+                ctx1.strokeRect(210, 65, 390, 230);
+                ctx1.strokeStyle = '#3b82f6';
+                ctx1.lineWidth = 3;
+                ctx1.beginPath();
+                ctx1.moveTo(240, 115);
+                ctx1.lineTo(350, 115);
+                ctx1.moveTo(240, 145);
+                ctx1.lineTo(320, 145);
+                ctx1.stroke();
+                ctx1.strokeStyle = '#ef4444';
+                ctx1.strokeRect(440, 105, 120, 90);
+                ctx1.fillStyle = '#64748b';
+                ctx1.font = 'bold 16px sans-serif';
+                ctx1.fillText('Q4 專案進度白板', 240, 95);
+
+                // 右側室內綠植
+                ctx1.fillStyle = '#92400e';
+                ctx1.fillRect(675, 310, 55, 65);
+                ctx1.fillStyle = '#15803d';
+                ctx1.beginPath();
+                ctx1.arc(702, 275, 42, 0, Math.PI * 2);
+                ctx1.arc(680, 295, 30, 0, Math.PI * 2);
+                ctx1.arc(725, 292, 32, 0, Math.PI * 2);
+                ctx1.fill();
+
+                // 中央原本站立人物（待替換目標）
+                ctx1.fillStyle = '#334155';
+                ctx1.beginPath();
+                ctx1.roundRect(350, 255, 110, 195, 24);
+                ctx1.fill();
+                ctx1.fillStyle = '#f1c27d';
+                ctx1.beginPath();
+                ctx1.arc(405, 205, 36, 0, Math.PI * 2);
+                ctx1.fill();
+                ctx1.fillStyle = '#1e293b';
+                ctx1.beginPath();
+                ctx1.arc(405, 195, 38, Math.PI, Math.PI * 2);
+                ctx1.fill();
+
+                // 會議木桌
+                ctx1.fillStyle = '#78350f';
+                ctx1.fillRect(0, 445, 800, 155);
+                ctx1.fillStyle = '#92400e';
+                ctx1.fillRect(0, 445, 800, 18);
+
+                // 前景左側其他同事背影（須保持不變）
+                ctx1.fillStyle = '#1d4ed8';
+                ctx1.beginPath();
+                ctx1.roundRect(70, 365, 145, 235, 36);
+                ctx1.fill();
+                ctx1.fillStyle = '#0f172a';
+                ctx1.beginPath();
+                ctx1.arc(145, 325, 42, 0, Math.PI * 2);
+                ctx1.fill();
+
+                // 桌上的筆電
+                ctx1.fillStyle = '#cbd5e1';
+                ctx1.beginPath();
+                ctx1.moveTo(520, 470);
+                ctx1.lineTo(630, 470);
+                ctx1.lineTo(650, 405);
+                ctx1.lineTo(540, 405);
+                ctx1.closePath();
+                ctx1.fill();
+            }
+
+            const sceneDataUrl = c1.toDataURL('image/jpeg', 0.92);
+            applyLoadedImage('scene', sceneDataUrl, sceneDataUrl.split(',')[1], 'image/jpeg', c1.width, c1.height);
+
+            // 2. 繪製第 2 張：目標人物肖像示意圖（依目前所選性別繪製女性或男性半身照）
+            const c2 = document.createElement('canvas');
+            c2.width = 600;
+            c2.height = 600;
+            const ctx2 = c2.getContext('2d');
+
+            const bg2 = ctx2.createLinearGradient(0, 0, 600, 600);
+            bg2.addColorStop(0, '#f3f4f6');
+            bg2.addColorStop(1, '#e2e8f0');
+            ctx2.fillStyle = bg2;
+            ctx2.fillRect(0, 0, 600, 600);
+
+            if (state.gender === 'male') {
+                // 繪製 46 歲成熟穩重男性半身照
+                // 深藍商務休閒西裝外套與白襯衫
+                ctx2.fillStyle = '#1e293b';
+                ctx2.beginPath();
+                ctx2.roundRect(140, 340, 320, 260, 50);
+                ctx2.fill();
+
+                ctx2.fillStyle = '#f8fafc';
+                ctx2.beginPath();
+                ctx2.moveTo(255, 340);
+                ctx2.lineTo(300, 445);
+                ctx2.lineTo(345, 340);
+                ctx2.closePath();
+                ctx2.fill();
+
+                // 頸部與較立體的男性臉部輪廓
+                ctx2.fillStyle = '#dca27e';
+                ctx2.fillRect(270, 298, 60, 56);
+                ctx2.beginPath();
+                ctx2.roundRect(226, 150, 148, 178, 56);
+                ctx2.fill();
+
+                // 短髮造型
+                ctx2.fillStyle = '#1f2937';
+                ctx2.beginPath();
+                ctx2.arc(300, 185, 80, Math.PI * 1.02, Math.PI * 1.98);
+                ctx2.fill();
+
+                // 濃眉、雙眼與沉穩微笑
+                ctx2.strokeStyle = '#1f2937';
+                ctx2.lineWidth = 4.5;
+                ctx2.beginPath();
+                ctx2.moveTo(250, 206);
+                ctx2.lineTo(286, 203);
+                ctx2.moveTo(314, 203);
+                ctx2.lineTo(350, 206);
+                ctx2.stroke();
+
+                ctx2.fillStyle = '#0f172a';
+                ctx2.beginPath();
+                ctx2.arc(270, 224, 6, 0, Math.PI * 2);
+                ctx2.arc(330, 224, 6, 0, Math.PI * 2);
+                ctx2.fill();
+
+                ctx2.strokeStyle = '#7c2d12';
+                ctx2.lineWidth = 3.5;
+                ctx2.beginPath();
+                ctx2.arc(300, 272, 22, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx2.stroke();
+            } else {
+                // 繪製 46 歲優雅女性半身照
+                // 及肩微捲深棕色長髮（後層）
+                ctx2.fillStyle = '#3e2723';
+                ctx2.beginPath();
+                ctx2.ellipse(300, 265, 118, 145, 0, 0, Math.PI * 2);
+                ctx2.fill();
+
+                // 米杏色絲質襯衫
+                ctx2.fillStyle = '#e7d5c5';
+                ctx2.beginPath();
+                ctx2.roundRect(165, 340, 270, 260, 55);
+                ctx2.fill();
+                ctx2.fillStyle = '#eab696';
+                ctx2.beginPath();
+                ctx2.moveTo(265, 340);
+                ctx2.lineTo(300, 415);
+                ctx2.lineTo(335, 340);
+                ctx2.closePath();
+                ctx2.fill();
+
+                // 頸部與臉部
+                ctx2.fillStyle = '#eab696';
+                ctx2.fillRect(276, 300, 48, 55);
+                ctx2.beginPath();
+                ctx2.ellipse(300, 235, 76, 94, 0, 0, Math.PI * 2);
+                ctx2.fill();
+
+                // 瀏海與側髮
+                ctx2.fillStyle = '#3e2723';
+                ctx2.beginPath();
+                ctx2.arc(300, 205, 82, Math.PI * 1.05, Math.PI * 1.95);
+                ctx2.fill();
+
+                // 溫和自信的五官
+                ctx2.strokeStyle = '#4e342e';
+                ctx2.lineWidth = 3.5;
+                ctx2.beginPath();
+                ctx2.moveTo(255, 210);
+                ctx2.quadraticCurveTo(272, 202, 286, 210);
+                ctx2.moveTo(314, 210);
+                ctx2.quadraticCurveTo(328, 202, 345, 210);
+                ctx2.stroke();
+
+                ctx2.fillStyle = '#1e293b';
+                ctx2.beginPath();
+                ctx2.arc(272, 226, 6, 0, Math.PI * 2);
+                ctx2.arc(328, 226, 6, 0, Math.PI * 2);
+                ctx2.fill();
+
+                ctx2.strokeStyle = '#b91c1c';
+                ctx2.lineWidth = 3.5;
+                ctx2.beginPath();
+                ctx2.arc(300, 268, 22, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx2.stroke();
+            }
+
+            const personDataUrl = c2.toDataURL('image/jpeg', 0.92);
+            applyLoadedImage('person', personDataUrl, personDataUrl.split(',')[1], 'image/jpeg', c2.width, c2.height);
+
+            showToast(
+                isInsert
+                    ? '已載入無人物空景圖與目標人物範例圖，請點擊「開始空景新增人物合成」！'
+                    : '已載入兩張範例測試圖，您現在可以直接點擊「開始替換合成」！',
+                'success'
+            );
+        }
+
+        el.loadSampleBtn.addEventListener('click', generateSampleImages);
+
+        // 重置全部
+        el.resetAllBtn.addEventListener('click', () => {
+            clearImage('scene');
+            clearImage('person');
+            el.ageSlider.value = 46;
+            el.ageInput.value = 46;
+            el.heightSlider.value = 165;
+            el.heightInput.value = 165;
+            setTargetGender('female');
+            setOutputAspectMode('auto');
+            el.skinSelect.selectedIndex = 0;
+            el.bodySelect.selectedIndex = 0;
+            el.placementSelect.selectedIndex = 0;
+            el.poseSelect.selectedIndex = 0;
+            el.contactShadowCheck.checked = true;
+            el.lockSceneCheck.checked = true;
+            el.removeWhiteboardCheck.checked = state.appMode === 'replace';
+            el.removeWhiteboardCheck.dispatchEvent(new Event('change'));
+            syncPromptFromParameters();
+
+            state.resultDataUrl = null;
+            el.resultImage.src = '';
+            el.singleViewContainer.classList.add('hidden');
+            el.sideBySideViewContainer.classList.add('hidden');
+            el.sliderViewContainer.classList.add('hidden');
+            el.viewModeTabs.classList.add('hidden');
+            el.resultActions.classList.add('hidden');
+            el.progressBarWrapper.classList.add('hidden');
+            el.errorAlertBox.classList.add('hidden');
+            el.resultEmptyState.classList.remove('hidden');
+            el.renderStatusBadge.textContent = '等待合成';
+            el.renderStatusBadge.className = 'text-xs text-gray-400';
+
+            showToast('已重置所有圖片與參數設定', 'info');
+        });
+
+        // 取得可用的 API Key（優先讀取手動輸入框與 localStorage，其次讀取環境變數注入）
+        function resolveApiKey() {
+            const manualKey = el.manualApiKeyInput.value.trim();
+            if (manualKey) return manualKey;
+            try {
+                const savedKey = localStorage.getItem('gemini_studio_api_key');
+                if (savedKey && savedKey.trim()) return savedKey.trim();
+            } catch (e) {}
+            if (typeof window !== 'undefined' && window.GEMINI_API_KEY) return window.GEMINI_API_KEY;
+            return ""; // 畫布執行環境在空字串時會自動於執行期注入金鑰
+        }
+
+        // 更新 API Key 狀態顯示
+        function updateApiKeyBadges(hasCustomKey) {
+            if (hasCustomKey) {
+                el.apiKeyStatusBadge.textContent = '已啟用自訂金鑰';
+                el.apiKeyStatusBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shrink-0';
+                el.headerApiKeyBtnText.textContent = '金鑰已設定';
+                el.headerApiKeyBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-all active:scale-95';
+            } else {
+                el.apiKeyStatusBadge.textContent = '環境自動注入就緒';
+                el.apiKeyStatusBadge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0';
+                el.headerApiKeyBtnText.textContent = 'API 金鑰';
+                el.headerApiKeyBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-all active:scale-95';
+            }
+        }
+
+        // 啟動時自動載入已儲存的 API Key
+        (function initSavedApiKey() {
+            try {
+                const saved = localStorage.getItem('gemini_studio_api_key');
+                if (saved) {
+                    el.manualApiKeyInput.value = saved;
+                    updateApiKeyBadges(true);
+                }
+            } catch (e) {}
+        })();
+
+        el.saveApiKeyBtn.addEventListener('click', () => {
+            const val = el.manualApiKeyInput.value.trim();
+            try {
+                if (val) {
+                    localStorage.setItem('gemini_studio_api_key', val);
+                    updateApiKeyBadges(true);
+                    showToast('已儲存 Gemini API Key，現在可以開始合成了！', 'success');
+                } else {
+                    localStorage.removeItem('gemini_studio_api_key');
+                    updateApiKeyBadges(false);
+                    showToast('已清除自訂金鑰，將改用環境自動注入金鑰', 'info');
+                }
+            } catch (e) {
+                updateApiKeyBadges(!!val);
+                showToast(val ? '已套用 Gemini API Key' : '已清除金鑰', 'info');
+            }
+        });
+
+        el.toggleKeyVisibilityBtn.addEventListener('click', () => {
+            const isPwd = el.manualApiKeyInput.type === 'password';
+            el.manualApiKeyInput.type = isPwd ? 'text' : 'password';
+            el.toggleKeyVisibilityBtn.innerHTML = `<i data-lucide="${isPwd ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>`;
+            lucide.createIcons({ root: el.toggleKeyVisibilityBtn });
+        });
+
+        el.headerApiKeyBtn.addEventListener('click', () => {
+            el.apiKeyPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.manualApiKeyInput.focus();
+            el.apiKeyPanel.classList.add('ring-2', 'ring-amber-400');
+            setTimeout(() => el.apiKeyPanel.classList.remove('ring-2', 'ring-amber-400'), 1500);
+        });
+
+        el.focusApiKeyBtn.addEventListener('click', () => {
+            el.apiKeyPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.manualApiKeyInput.focus();
+        });
+
+        // 切換檢視模式（單圖結果 / 並排對比 / 滑桿對比）
+        function switchViewMode(mode) {
+            state.currentViewMode = mode;
+            document.querySelectorAll('.view-tab-btn').forEach(btn => {
+                if (btn.dataset.view === mode) {
+                    btn.className = 'view-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all';
+                } else {
+                    btn.className = 'view-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition-all';
+                }
+            });
+
+            el.singleViewContainer.classList.add('hidden');
+            el.sideBySideViewContainer.classList.add('hidden');
+            el.sliderViewContainer.classList.add('hidden');
+
+            if (mode === 'single') {
+                el.singleViewContainer.classList.remove('hidden');
+            } else if (mode === 'side-by-side') {
+                el.sideBySideViewContainer.classList.remove('hidden');
+            } else if (mode === 'slider') {
+                el.sliderViewContainer.classList.remove('hidden');
+            }
+        }
+
+        document.querySelectorAll('.view-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchViewMode(btn.dataset.view));
+        });
+
+        // 前後對比滑桿拖曳控制
+        el.compareRangeInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            el.sliderClipLayer.style.clipPath = `inset(0 ${100 - val}% 0 0)`;
+            el.sliderDivider.style.left = `${val}%`;
+        });
+
+        // 全螢幕燈箱檢視控制
+        el.openLightboxBtn.addEventListener('click', () => {
+            if (!state.resultDataUrl) return;
+            el.lightboxImage.src = state.resultDataUrl;
+            el.lightboxModal.classList.remove('hidden');
+        });
+        el.closeLightboxBtn.addEventListener('click', () => {
+            el.lightboxModal.classList.add('hidden');
+        });
+        el.lightboxModal.addEventListener('click', (e) => {
+            if (e.target === el.lightboxModal) {
+                el.lightboxModal.classList.add('hidden');
+            }
+        });
+
+        // 下載圖片工具（支援 PNG 與 JPG 轉換下載）
+        function downloadResultImage(format = 'png') {
+            if (!state.resultDataUrl) {
+                showToast('目前尚無可下載的合成結果圖', 'warning');
+                return;
+            }
+            const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+            if (format === 'png') {
+                const a = document.createElement('a');
+                a.href = state.resultDataUrl;
+                a.download = `AI_場景人物替換_${timestamp}.png`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showToast('已開始下載 PNG 高畫質合成圖', 'success');
+            } else {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0);
+                    const jpgUrl = canvas.toDataURL('image/jpeg', 0.94);
+                    const a = document.createElement('a');
+                    a.href = jpgUrl;
+                    a.download = `AI_場景人物替換_${timestamp}.jpg`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    showToast('已開始下載 JPG 合成圖', 'success');
+                };
+                img.src = state.resultDataUrl;
+            }
+        }
+
+        el.downloadPngBtn.addEventListener('click', () => downloadResultImage('png'));
+        el.downloadJpgBtn.addEventListener('click', () => downloadResultImage('jpg'));
+        el.lightboxDownloadBtn.addEventListener('click', () => downloadResultImage('png'));
+
+        // 指數退避延遲函式
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        // 呼叫單一模型端點並解析 inlineData Base64 圖片
+        async function requestGeminiImageEdit(modelName, payload, apiKey) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const maxRetries = 3;
+            let lastError = null;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const data = await response.json().catch(() => null);
+
+                    if (!response.ok) {
+                        const errMsg = data?.error?.message || `HTTP 狀態碼 ${response.status}`;
+                        // 若為暫時性限流 (429) 或伺服器錯誤 (5xx)，執行指數退避重試
+                        if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                            await sleep(Math.pow(2, attempt) * 1000);
+                            continue;
+                        }
+                        throw new Error(`[${modelName}] ${errMsg}`);
+                    }
+
+                    const candidate = data?.candidates?.[0];
+                    if (!candidate) {
+                        const blockReason = data?.promptFeedback?.blockReason;
+                        throw new Error(blockReason ? `請求被安全機制攔截 (${blockReason})` : `[${modelName}] 模型未回傳任何候選結果`);
+                    }
+
+                    const parts = candidate.content?.parts || [];
+                    // 尋找回傳的 inlineData 影像資料
+                    const imagePart = parts.find(p => p.inlineData && p.inlineData.data);
+                    if (imagePart) {
+                        const mime = imagePart.inlineData.mimeType || 'image/png';
+                        return {
+                            dataUrl: `data:${mime};base64,${imagePart.inlineData.data}`,
+                            modelUsed: modelName
+                        };
+                    }
+
+                    // 若模型未回傳圖片，而是回傳文字說明或拒絕原因，明確擷取並拋出錯誤
+                    const textPart = parts.find(p => p.text);
+                    if (textPart && textPart.text) {
+                        throw new Error(`模型未輸出影像，回傳訊息：「${textPart.text.trim()}」`);
+                    }
+
+                    throw new Error(`[${modelName}] 回應結構中缺少 inlineData 影像資料 (finishReason: ${candidate.finishReason || 'UNKNOWN'})`);
+                } catch (err) {
+                    lastError = err;
+                    if (attempt < maxRetries && (err.name === 'TypeError' || err.message.includes('Failed to fetch'))) {
+                        await sleep(Math.pow(2, attempt) * 1000);
+                        continue;
+                    }
+                    break;
+                }
+            }
+            throw lastError;
+        }
+
+        // 核心合成執行流程
+        async function executeSceneSwap() {
+            if (state.isGenerating) return;
+
+            const isInsert = state.appMode === 'insert';
+
+            if (!state.sceneBase64 || !state.personBase64) {
+                showToast(
+                    isInsert
+                        ? '請先上傳「第 1 張無人物空景圖」與「第 2 張要加入的人物圖」（或點擊右上角載入範例測試圖）'
+                        : '請先上傳「第 1 張原始場景圖」與「第 2 張目標人物圖」（或點擊右上角載入範例測試圖）',
+                    'warning'
+                );
+                return;
+            }
+
+            state.isGenerating = true;
+            el.generateBtn.disabled = true;
+            el.errorAlertBox.classList.add('hidden');
+            el.focusApiKeyBtn.classList.add('hidden');
+            el.resultEmptyState.classList.add('hidden');
+            el.resultLoadingOverlay.classList.remove('hidden');
+            el.renderStatusBadge.textContent = '正在合成處理中...';
+            el.renderStatusBadge.className = 'text-xs text-indigo-400 font-medium';
+
+            try {
+                // 階段 1：準備與確認圖片資料
+                setProgressStep(1, '正在壓縮與校準雙圖影像資料...');
+                await sleep(200);
+
+                const age = el.ageInput.value;
+                const height = el.heightInput.value;
+                const skin = el.skinSelect.value;
+                const body = el.bodySelect.value;
+                const pose = el.poseSelect.value;
+                const lockScene = el.lockSceneCheck.checked;
+                const removeWb = el.removeWhiteboardCheck.checked;
+                const userCustomPrompt = el.customPrompt.value.trim();
+                const effectiveAspect = getEffectiveAspectRatio();
+                const isVerticalOutput = effectiveAspect === '9:16' || effectiveAspect === '3:4';
+
+                const orientationInstruction = isVerticalOutput
+                    ? `輸出畫面為垂直直式構圖（長寬比 ${effectiveAspect}），請完整保留垂直方向的上下空間延伸（包含人物完整全身或膝上身形比例、頭頂留白與腳部/地面接觸關係），絕不將直式畫面裁切或壓扁為橫式。`
+                    : `輸出畫面長寬比為 ${effectiveAspect}，完整維持原始場景的水平與垂直構圖比例。`;
+
+                const genderInstruction = state.gender === 'male'
+                    ? `目標人物性別為「男性」，請呈現真實的 ${age} 歲男性五官輪廓、立體肩寬與男性身形特徵`
+                    : state.gender === 'auto'
+                        ? `請自動依據第二張參考圖的人物性別特徵，呈現真實的 ${age} 歲該性別五官輪廓、肩寬與身形特徵`
+                        : `目標人物性別為「女性」，請呈現真實的 ${age} 歲女性五官輪廓、柔和肩線與女性身形特徵`;
+
+                let engineeredPrompt = '';
+
+                if (isInsert) {
+                    const placement = el.placementSelect.value;
+                    const contactShadow = el.contactShadowCheck.checked;
+
+                    engineeredPrompt = `
+請執行高擬真度的專業雙圖「無人物空景新增人物」影像合成任務。輸入包含兩張圖片：
+- 第一張圖片（Image 1）：無人物的原始空景環境圖（建築、室內空間、家具或自然場景）。
+- 第二張圖片（Image 2）：欲自然融入該空景中的目標人物參考圖。
+
+請嚴格遵守以下合成規則並直接輸出一張寫實攝影合成圖片：
+1. 【${lockScene ? '嚴格保持原空景結構不變（最高優先級）' : '保留原空景環境氛圍'}】：100% 鎖定第一張空景圖片的空間建築結構、牆面地板材質、桌椅家具擺設、鏡頭視角、景深層次與環境光線方向，絕不擅自增減或更改其他背景物件。${orientationInstruction}
+2. 【無痕新增人物、精準站位與不看鏡頭姿態】：將第二張圖片中的人物自然置入第一張空景圖片中，站位與構圖位置為「${placement}」，人物姿態與視線嚴格設定為「${pose}」，完整保留第二張人物的五官特徵、髮型與神韻；人物視線與頭部朝向必須自然看向目標方向，絕不直視相機鏡頭。
+3. 【性別、真實年齡與膚質刻畫】：${genderInstruction}；皮膚狀態呈現「${skin}」，保留自然真實的皮膚肌理與歲月質感，避免過度塑膠磨皮感。
+4. 【${height}cm 身高比例與空間透視校準】：依據第一張空景圖片中的門框、桌椅高度、窗戶與天花板透視比例，精準計算並調整該人物在畫面中的大小與頭身比，使其完全符合真實身高 ${height} 公分、體態「${body}」的物理比例。
+5. 【光影色溫融合與接觸陰影】：${contactShadow
+    ? '依據第一張空景圖片的主光源方向與色溫調整人物受光面與陰影面，並在人物鞋底與地面接觸處、或靠近桌椅處生成真實細膩的環境遮蔽與接觸陰影（Contact Shadow），杜絕懸浮貼圖感。'
+    : '使人物色調自然融入第一張空景環境中。'}
+6. 【背景白板處理】：${removeWb
+    ? '若第一張空景背景中存在白板（Whiteboard），請將其無痕移除並以與原牆面完全一致的材質與自然光影修補該區域。'
+    : '保留第一張空景中的所有牆面與陳設原樣不變。'}
+7. 【使用者補充描述】：${userCustomPrompt}
+                    `.trim();
+                } else {
+                    engineeredPrompt = `
+請執行高擬真度的專業雙圖人物替換與場景局部編輯任務。輸入包含兩張圖片：
+- 第一張圖片（Image 1）：原始環境場景圖。
+- 第二張圖片（Image 2）：欲替換進場景的目標人物參考圖。
+
+請嚴格遵守以下合成規則並直接輸出一張寫實攝影合成圖片：
+1. 【${lockScene ? '嚴格保持原場景不變（最高優先級）' : '保留原場景氛圍'}】：100% 鎖定第一張圖片的空間結構、鏡頭視角、光影方向、色溫色調、桌椅家具擺設、前景物件以及周圍所有其他人物，絕不改變整體房間風格與構圖。${orientationInstruction}
+2. 【精準人物替換與不看鏡頭姿態】：將第一張圖片中的主要目標人物，無痕替換為第二張圖片中的人物，完整保留第二張人物的五官神韻與髮型特徵；人物姿態與視線嚴格設定為「${pose}」，頭部與眼神自然看向目標方向，絕不直視相機鏡頭。
+3. 【性別、真實年齡與膚質刻畫】：${genderInstruction}；皮膚狀態呈現「${skin}」，包含自然真實的皮膚肌理、細微紋理與歲月質感，避免過度塑膠磨皮感。
+4. 【${height}cm 身高與身材比例校準】：精準調整人物在原場景空間中的透視大小與頭身比，符合身高 ${height} 公分、體態「${body}」的真實比例，確保與原場景桌椅高度及周圍其他人物維持正確的空間比例關係。
+5. 【白板無痕移除與牆面修補】：${removeWb 
+    ? '將第一張圖片背景中的白板（Whiteboard）完全無痕移除，並以與原牆面完全一致的材質、顏色與自然陰影延伸修補該區域，不得更動白板以外的任何環境物件。' 
+    : '保留第一張圖片中的所有背景與白板物件原樣不變，僅執行目標人物替換。'}
+6. 【使用者補充描述】：${userCustomPrompt}
+                    `.trim();
+                }
+
+                const payload = {
+                    contents: [{
+                        role: 'user',
+                        parts: [
+                            { text: engineeredPrompt },
+                            {
+                                inlineData: {
+                                    mimeType: state.sceneMimeType,
+                                    data: state.sceneBase64
+                                }
+                            },
+                            {
+                                inlineData: {
+                                    mimeType: state.personMimeType,
+                                    data: state.personBase64
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseModalities: ['IMAGE'],
+                        imageConfig: {
+                            aspectRatio: effectiveAspect
+                        }
+                    }
+                };
+
+                const apiKey = resolveApiKey();
+                // 優先使用 gemini-3.1-flash-image，若發生模型不支援或暫時不可用則自動切換至備援模型 gemini-2.5-flash-image
+                const candidateModels = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+                let synthesisResult = null;
+                let errorsCollected = [];
+
+                // 階段 2：傳送至 Gemini 視覺模型
+                setProgressStep(2, '正在傳送雙圖與鎖定參數至 Gemini 視覺模型...');
+
+                for (let i = 0; i < candidateModels.length; i++) {
+                    const modelName = candidateModels[i];
+                    el.loadingModelTag.textContent = i === 0 
+                        ? `正在呼叫主引擎 ${modelName}...` 
+                        : `正在切換至備援引擎 ${modelName}...`;
+                    try {
+                        synthesisResult = await requestGeminiImageEdit(modelName, payload, apiKey);
+                        if (synthesisResult && synthesisResult.dataUrl) {
+                            break;
+                        }
+                    } catch (modelErr) {
+                        errorsCollected.push(modelErr.message);
+                    }
+                }
+
+                if (!synthesisResult || !synthesisResult.dataUrl) {
+                    throw new Error(errorsCollected.join(' ； '));
+                }
+
+                // 階段 3：接收並渲染合成影像
+                setProgressStep(3, '已接收合成影像資料，正在渲染至中央畫布...');
+                await sleep(250);
+
+                state.resultDataUrl = synthesisResult.dataUrl;
+                el.resultImage.src = synthesisResult.dataUrl;
+                el.compareResultImg.src = synthesisResult.dataUrl;
+                el.sliderResultImg.src = synthesisResult.dataUrl;
+                el.compareOriginalImg.src = state.sceneDataUrl;
+                el.sliderOriginalImg.src = state.sceneDataUrl;
+
+                // 階段 4：完成輸出並顯示對比操作介面
+                setProgressStep(4, '合成完成！已顯示於預覽畫布');
+                el.resultLoadingOverlay.classList.add('hidden');
+                el.viewModeTabs.classList.remove('hidden');
+                el.resultActions.classList.remove('hidden');
+                switchViewMode(state.currentViewMode);
+
+                el.usedModelBadge.textContent = synthesisResult.modelUsed;
+                const genderShort = state.gender === 'male' ? '男性' : (state.gender === 'auto' ? '自動性別' : '女性');
+                const poseShort = el.poseSelect.options[el.poseSelect.selectedIndex].text.split('（')[0];
+                el.resultSummaryText.textContent = isInsert
+                    ? `空景新增人物 ・ ${effectiveAspect} ・ ${genderShort} ${age} 歲 / ${height}cm ・ ${poseShort}（不看鏡頭）`
+                    : `${lockScene ? '嚴格鎖定原場景' : '保留場景氛圍'} ・ ${effectiveAspect} ・ ${genderShort} ${age} 歲 / ${height}cm ・ ${poseShort}（不看鏡頭） ・ ${removeWb ? '已移除白板' : '保留白板'}`;
+                el.renderStatusBadge.textContent = '合成完成';
+                el.renderStatusBadge.className = 'text-xs text-emerald-400 font-semibold';
+
+                showToast(
+                    isInsert
+                        ? '無人物空景新增人物合成完成！您可切換並排或滑桿檢視前後對比。'
+                        : '人物場景替換合成完成！您可切換並排或滑桿檢視前後對比。',
+                    'success'
+                );
+
+            } catch (err) {
+                el.resultLoadingOverlay.classList.add('hidden');
+                el.progressBarWrapper.classList.add('hidden');
+                if (!state.resultDataUrl) {
+                    el.resultEmptyState.classList.remove('hidden');
+                }
+                const rawErr = err.message || '發生未知的連線或影像解析錯誤，請確認網路狀態或 API Key 設定後重試。';
+                if (rawErr.includes('401') || rawErr.includes('API key') || rawErr.includes('UNAUTHENTICATED')) {
+                    el.errorDetailText.textContent = `${rawErr} —— 目前預覽畫布未自動帶入有效金鑰，請點擊下方「前往輸入 API Key」貼上您的 Gemini API Key 並儲存後即可正常執行。`;
+                    el.focusApiKeyBtn.classList.remove('hidden');
+                } else {
+                    el.errorDetailText.textContent = rawErr;
+                }
+                el.errorAlertBox.classList.remove('hidden');
+                el.renderStatusBadge.textContent = '合成失敗';
+                el.renderStatusBadge.className = 'text-xs text-red-400 font-medium';
+                showToast('影像合成失敗，請查看畫布上方的錯誤提示框', 'error');
+            } finally {
+                state.isGenerating = false;
+                el.generateBtn.disabled = false;
+            }
+        }
+
+        el.generateBtn.addEventListener('click', executeSceneSwap);
+        el.regenerateBtn.addEventListener('click', executeSceneSwap);
+        el.retryBtn.addEventListener('click', executeSceneSwap);
+
+        // 監聽手動 API Key 輸入狀態
+        el.manualApiKeyInput.addEventListener('input', (e) => {
+            updateApiKeyBadges(!!e.target.value.trim());
+        });
+    </script>
+</body>
+</html>
